@@ -28,7 +28,7 @@ export default function PrivacyPolicy() {
                 className="inline-flex items-center"
             >
                 <Image
-                src="/images/parchment logo.png"
+                src="/images/Parchment logo.png"
                 alt="Kilmacanogue Heritage"
                 width={260}
                 height={80}
