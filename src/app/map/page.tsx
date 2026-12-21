@@ -78,6 +78,56 @@ instance.on("load", () => {
   );
 });
 
+    // Development-only catalogue markers.
+// Never load fictional test records in production.
+if (process.env.NODE_ENV === "development") {
+  fetch("/data/dev/assets.json")
+    .then((response) => {
+      if (!response.ok) {
+        throw new Error("Unable to load development catalogue");
+      }
+      return response.json();
+    })
+    .then((assets: Array<{
+      id: string;
+      name: string;
+      typeId: string;
+      areaId: string;
+      description: string;
+      status: string;
+    }>) => {
+      if (!map.current || map.current !== instance) return;
+
+      const bench = assets.find(
+        (asset) => asset.id === "KH-A000002"
+      );
+
+      if (!bench) return;
+
+      const popupContent = document.createElement("div");
+      const title = document.createElement("strong");
+      const description = document.createElement("p");
+
+      title.textContent = bench.name;
+      description.textContent = bench.description;
+
+      popupContent.append(title, description);
+
+      new maplibregl.Marker({
+        color: "#B7791F",
+      })
+        .setLngLat([-6.131, 53.17]) // Temporary test position
+        .setPopup(
+          new maplibregl.Popup({ offset: 25 })
+            .setDOMContent(popupContent)
+        )
+        .addTo(instance);
+    })
+    .catch((error) => {
+      console.error("Catalogue loading error:", error);
+    });
+}
+
     // Temporary Old Graveyard marker.
     const popup = new maplibregl.Popup({
       offset: 25,
