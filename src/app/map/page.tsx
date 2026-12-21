@@ -100,11 +100,11 @@ instance.on("style.load", collapseAttribution);
     let heritageData: HeritageMapData | null = null;
 
     const markers: {
-      marker: maplibregl.Marker;
-      kind: "area" | "asset";
-      areaId?: string;
-      pinMaxZoom?: number;
-    }[] = [];
+        marker: maplibregl.Marker;
+        kind: "area" | "asset" | "detailed-asset";
+        areaId?: string;
+        pinMaxZoom?: number;
+        }[] = [];
 
     // Create a safe popup.
     function createPopup(
@@ -161,6 +161,40 @@ instance.on("style.load", collapseAttribution);
     }
 
     // -----------------------------------------
+// DETAILED HERITAGE ASSET MARKERS
+// -----------------------------------------
+
+function createDetailedAssetMarkers(
+  data: HeritageMapData
+) {
+  for (const asset of data.detailedAssets) {
+    const marker = new maplibregl.Marker({
+      color: "#8B4513",
+      scale: 0.75,
+    })
+      .setLngLat(asset.coordinates)
+      .setPopup(
+        createPopup(
+          asset.name,
+          asset.description
+        )
+      )
+      .addTo(instance);
+
+    // Hide until the visitor zooms in.
+    marker.getElement().style.display = "none";
+
+    markers.push({
+      marker,
+      kind: "detailed-asset",
+      areaId: asset.areaId,
+    });
+  }
+
+  updateMarkerVisibility();
+}
+
+    // -----------------------------------------
     // CONTROL AREA PIN VISIBILITY
     // -----------------------------------------
 
@@ -170,6 +204,14 @@ instance.on("style.load", collapseAttribution);
       const zoom = instance.getZoom();
 
       for (const item of markers) {
+            // Detailed assets appear only at close zoom.
+            if (item.kind === "detailed-asset") {
+            item.marker.getElement().style.display =
+                zoom >= 17 ? "" : "none";
+
+            continue;
+            }
+
         if (item.kind === "asset") {
           item.marker.getElement().style.display = "";
           continue;
@@ -266,6 +308,46 @@ instance.on("style.load", collapseAttribution);
     }
 
     // -----------------------------------------
+// OLD GRAVEYARD ORTHOMOSAIC
+// -----------------------------------------
+
+function addOldGraveyardOrtho() {
+  if (!instance.getStyle()) return;
+
+  const sourceId = "kh-old-graveyard-ortho";
+  const layerId = "kh-old-graveyard-ortho-layer";
+
+  // Avoid duplicate layers.
+  if (instance.getSource(sourceId)) return;
+
+  instance.addSource(sourceId, {
+    type: "raster",
+
+    tiles: [
+      "/data/dev/ortho/old-graveyard/{z}/{x}/{y}.png",
+    ],
+
+    tileSize: 256,
+    minzoom: 16,
+    maxzoom: 20,
+  });
+
+  instance.addLayer({
+    id: layerId,
+    type: "raster",
+    source: sourceId,
+
+    minzoom: 16,
+
+    paint: {
+      "raster-opacity": 1,
+      "raster-fade-duration": 0,
+    },
+  });
+}
+
+
+    // -----------------------------------------
     // CLICKABLE POLYGONS
     // -----------------------------------------
 
@@ -324,6 +406,10 @@ if (process.env.NODE_ENV === "development") {
 
       // Create the map markers.
       createMarkers(data);
+      createDetailedAssetMarkers(data);
+
+      //Add graveyard ortho
+      addOldGraveyardOrtho();
 
       // Register polygons using the current map style.
       addHeritagePolygons();
@@ -347,7 +433,8 @@ if (process.env.NODE_ENV === "development") {
 
     // Recreate polygons after changing map style.
     instance.on("style.load", () => {
-      addHeritagePolygons();
+        addOldGraveyardOrtho();
+        addHeritagePolygons();
     });
 
     // -----------------------------------------

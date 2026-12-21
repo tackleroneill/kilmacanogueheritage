@@ -19,6 +19,10 @@ export interface HeritageArea {
   DetailedMapType?: string;
   DetailedMapStatus?: string;
   DetailedMapSlug?: string;
+
+  Summary?: string;
+  Story?: string;
+  StoryFile?: string;
 }
 
 export interface HeritageAsset {
@@ -28,6 +32,10 @@ export interface HeritageAsset {
   AreaID: string;
   Description: string;
   Status: string;
+
+  Summary?: string;
+  Story?: string;
+  StoryFile?: string;
 }
 
 // --------------------------------------------
@@ -98,9 +106,33 @@ export interface HeritageMapPolygon {
   geometry: HeritagePolygon["geometry"];
 }
 
+// Individual assets belonging to detailed Areas.
+
+export interface HeritageDetailedAsset {
+  id: string;
+  areaId: string;
+
+  name: string;
+  description: string;
+
+  typeId: string;
+
+  coordinates: Coordinates;
+
+  summary?: string;
+  story?: string;
+  storyFile?: string;
+}
+
 export interface HeritageMapData {
+  // Community map markers
   items: HeritageMapItem[];
+
+  // Area boundaries
   polygons: HeritageMapPolygon[];
+
+  // Individual assets within Areas
+  detailedAssets: HeritageDetailedAsset[];
 }
 
 // --------------------------------------------
@@ -111,7 +143,10 @@ function parseZoom(
   value: string | undefined,
   fallback: number
 ): number {
-  if (value === undefined || value.trim() === "") {
+  if (
+    value === undefined ||
+    value.trim() === ""
+  ) {
     return fallback;
   }
 
@@ -127,9 +162,13 @@ function parseZoom(
 function validCoordinates(
   coordinates: unknown
 ): coordinates is Coordinates {
-  if (!Array.isArray(coordinates)) return false;
+  if (!Array.isArray(coordinates)) {
+    return false;
+  }
 
-  if (coordinates.length < 2) return false;
+  if (coordinates.length < 2) {
+    return false;
+  }
 
   const [longitude, latitude] = coordinates;
 
@@ -159,25 +198,30 @@ export async function loadHeritageMapData():
     assetsResponse,
     locationsResponse,
     polygonsResponse,
+    detailedLocationsResponse,
   ] = await Promise.all([
     fetch("/data/dev/areas.json"),
     fetch("/data/dev/assets.json"),
     fetch("/data/dev/community_locations.geojson"),
     fetch("/data/dev/heritage_areas.geojson"),
+    fetch("/data/dev/detailed_asset_locations.geojson"),
   ]);
 
   if (
     !areasResponse.ok ||
     !assetsResponse.ok ||
     !locationsResponse.ok ||
-    !polygonsResponse.ok
+    !polygonsResponse.ok ||
+    !detailedLocationsResponse.ok
   ) {
     throw new Error(
       "Unable to load heritage catalogue or geography"
     );
   }
 
-  // Read catalogue records.
+  // ------------------------------------------
+  // READ EXCEL RECORDS
+  // ------------------------------------------
 
   const areas: HeritageArea[] =
     await areasResponse.json();
@@ -185,13 +229,21 @@ export async function loadHeritageMapData():
   const assets: HeritageAsset[] =
     await assetsResponse.json();
 
-  // Read geographical records.
+  // ------------------------------------------
+  // READ QGIS RECORDS
+  // ------------------------------------------
 
-  const locations: HeritageFeatureCollection<HeritageLocation> =
+  const locations:
+    HeritageFeatureCollection<HeritageLocation> =
     await locationsResponse.json();
 
-  const boundaries: HeritageFeatureCollection<HeritagePolygon> =
+  const boundaries:
+    HeritageFeatureCollection<HeritagePolygon> =
     await polygonsResponse.json();
+
+  const detailedLocations:
+    HeritageFeatureCollection<HeritageLocation> =
+    await detailedLocationsResponse.json();
 
   // ------------------------------------------
   // CREATE CATALOGUE LOOKUPS
@@ -216,7 +268,8 @@ export async function loadHeritageMapData():
       continue;
     }
 
-    const coordinates = feature.geometry.coordinates;
+    const coordinates =
+      feature.geometry.coordinates;
 
     if (!validCoordinates(coordinates)) {
       continue;
@@ -314,18 +367,88 @@ export async function loadHeritageMapData():
     });
   }
 
+  // ------------------------------------------
+  // PROCESS DETAILED ASSET LOCATIONS
+  // ------------------------------------------
+
+  const detailedAssets: HeritageDetailedAsset[] = [];
+
+  for (
+    const feature of detailedLocations.features ?? []
+  ) {
+    if (feature.geometry?.type !== "Point") {
+      continue;
+    }
+
+    const coordinates =
+      feature.geometry.coordinates;
+
+    if (!validCoordinates(coordinates)) {
+      continue;
+    }
+
+    const { AssetID, AreaID } =
+      feature.properties ?? {};
+
+    // Detailed assets require both IDs.
+
+    if (!AssetID || !AreaID) {
+      continue;
+    }
+
+    const asset = assetLookup.get(AssetID);
+    const area = areaLookup.get(AreaID);
+
+    // Both catalogue records must exist.
+
+    if (!asset || !area) {
+      continue;
+    }
+
+    // The asset must belong to the Area
+    // specified by the QGIS feature.
+
+    if (asset.AreaID !== AreaID) {
+      console.warn(
+        "Detailed asset AreaID mismatch:",
+        AssetID,
+        AreaID
+      );
+
+      continue;
+    }
+
+    detailedAssets.push({
+      id: asset.AssetID,
+      areaId: area.AreaID,
+
+      name: asset.AssetName,
+      description: asset.Description,
+
+      typeId: asset.TypeID,
+
+      coordinates,
+
+      summary: asset.Summary,
+      story: asset.Story,
+      storyFile: asset.StoryFile,
+    });
+  }
+
+  // ------------------------------------------
+  // RETURN COMPLETE MAP DATA
+  // ------------------------------------------
+
   return {
     items,
     polygons,
+    detailedAssets,
   };
 }
 
 // --------------------------------------------
 // BACKWARD-COMPATIBLE MARKER LOADER
 // --------------------------------------------
-
-// Keep this function so our existing page.tsx
-// continues working until Step 33B.
 
 export async function loadHeritageMapItems():
   Promise<HeritageMapItem[]> {
