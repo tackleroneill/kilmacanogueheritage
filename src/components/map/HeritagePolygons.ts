@@ -97,29 +97,87 @@ export function registerHeritagePolygonClicks(
 
     const properties = features[0].properties;
 
+    const areaId = properties?.AreaID;
+
+    const area = polygons.find(
+      (polygon) => polygon.id === areaId
+    );
+
+    if (!area) return;
+
+    // -----------------------------------------
+    // BUILD AREA POPUP
+    // -----------------------------------------
+
     const content = document.createElement("div");
 
+    content.style.fontFamily = "sans-serif";
+    content.style.minWidth = "180px";
+
     const title = document.createElement("strong");
-    title.textContent =
-      properties?.AreaName || "Heritage Area";
+    title.textContent = area.name;
 
     const description = document.createElement("p");
-    description.textContent =
-      properties?.Description || "";
+    description.textContent = area.description || "";
 
-    content.append(title, description);
+    // -----------------------------------------
+    // EXPLORE AREA BUTTON
+    // -----------------------------------------
 
-    new maplibregl.Popup({
+    const exploreButton = document.createElement("button");
+
+    exploreButton.type = "button";
+    exploreButton.textContent = `Explore ${area.name}`;
+
+    exploreButton.style.backgroundColor = "#355E4C";
+    exploreButton.style.color = "#FFFFFF";
+    exploreButton.style.border = "none";
+    exploreButton.style.borderRadius = "6px";
+    exploreButton.style.padding = "9px 12px";
+    exploreButton.style.marginTop = "8px";
+    exploreButton.style.cursor = "pointer";
+    exploreButton.style.width = "100%";
+
+    // -----------------------------------------
+    // CREATE POPUP
+    // -----------------------------------------
+
+    const popup = new maplibregl.Popup({
       offset: 10,
     })
       .setLngLat(event.lngLat)
       .setDOMContent(content)
       .addTo(map);
+
+    // -----------------------------------------
+    // EXPLORE ACTION
+    // -----------------------------------------
+
+    exploreButton.addEventListener("click", () => {
+
+      // Close the popup.
+      popup.remove();
+
+      // Smoothly move into the detailed Area.
+      map.flyTo({
+        center: event.lngLat,
+        zoom: 18,
+        speed: 0.8,
+        essential: true,
+      });
+
+    });
+
+    content.append(
+      title,
+      description,
+      exploreButton
+    );
   };
 
   map.on("click", handleClick);
 
-  // Return a cleanup function.
+  // Clean up event listener.
   return () => {
     map.off("click", handleClick);
   };

@@ -7,17 +7,19 @@ import "maplibre-gl/dist/maplibre-gl.css";
 
 import {
   loadHeritageMapData,
+  pointInHeritagePolygon,
   type HeritageMapData,
 } from "@/lib/heritage";
 
 import { createHeritageMarkerManager } from "./HeritageMarkers";
 
-import {
-  addHeritagePolygons,
-  registerHeritagePolygonClicks,
-} from "./HeritagePolygons";
+import { addHeritagePolygons } from "./HeritagePolygons";
 
 import { addOldGraveyardOrtho } from "./OrthomosaicLayer";
+
+import HeritageInfoPanel, {
+  type HeritageSelection,
+} from "@/components/heritage/HeritageInfoPanel";
 
 
 type MapView = "satellite" | "street";
@@ -66,6 +68,12 @@ export default function HeritageMap() {
   const [mapView, setMapView] =
     useState<MapView>("satellite");
 
+    const [activeArea, setActiveArea] =
+  useState<HeritageSelection | null>(null);
+
+const [selectedHeritage, setSelectedHeritage] =
+  useState<HeritageSelection | null>(null);
+
   useEffect(() => {
     if (!mapContainer.current || map.current) return;
 
@@ -87,8 +95,12 @@ export default function HeritageMap() {
     map.current = instance;
 
     // Initialise marker manager.
-    const markerManager =
-      createHeritageMarkerManager(instance);
+    const markerManager = createHeritageMarkerManager(
+        instance,
+        (selection) => {
+            setSelectedHeritage(selection);
+        }
+        );
 
     // -----------------------------------------
     // MAP CONTROLS
@@ -126,12 +138,6 @@ export default function HeritageMap() {
 
     let heritageData: HeritageMapData | null = null;
 
-    const unregisterPolygonClicks =
-        registerHeritagePolygonClicks(
-            instance,
-            () => heritageData?.polygons ?? []
-        );
-
     // -----------------------------------------
     // LOAD HERITAGE DATA
     // -----------------------------------------
@@ -142,6 +148,8 @@ export default function HeritageMap() {
           if (map.current !== instance) return;
 
           heritageData = data;
+
+          updateActiveArea();
 
           // Community and detailed markers.
           markerManager.setData(data);
@@ -171,6 +179,54 @@ export default function HeritageMap() {
       markerManager.updateMarkerVisibility
     );
 
+    // Temporary Old Graveyard detailed-view detection.
+// Later this will use the geographical Area boundaries.
+
+const updateActiveArea = () => {
+  if (!heritageData) {
+    setActiveArea(null);
+    return;
+  }
+
+  const zoom = instance.getZoom();
+
+  // Only show Area context in detailed view.
+  if (zoom < 17) {
+    setActiveArea(null);
+    return;
+  }
+
+  const center = instance.getCenter();
+
+  const point: [number, number] = [
+    center.lng,
+    center.lat,
+  ];
+
+  // Find the Area containing the map centre.
+  const matchingPolygon = heritageData.polygons.find(
+    (polygon) =>
+      pointInHeritagePolygon(
+        point,
+        polygon.geometry
+      )
+  );
+
+  if (!matchingPolygon) {
+    setActiveArea(null);
+    return;
+  }
+
+  setActiveArea({
+    id: matchingPolygon.id,
+    name: matchingPolygon.name,
+    description: matchingPolygon.description,
+    kind: "area",
+  });
+};
+
+instance.on("moveend", updateActiveArea);
+
     // Restore custom layers after style changes.
     instance.on("style.load", () => {
       if (!heritageData) return;
@@ -188,9 +244,10 @@ export default function HeritageMap() {
     // -----------------------------------------
 
     return () => {
-        unregisterPolygonClicks();
 
         markerManager.destroy();
+
+        instance.off("moveend", updateActiveArea);
 
         instance.remove();
         map.current = null;
@@ -212,6 +269,12 @@ export default function HeritageMap() {
 
     setMapView(view);
   }
+
+  function openAreaInformation() {
+  if (!activeArea) return;
+
+  setSelectedHeritage(activeArea);
+}
 
   // -----------------------------------------
   // MAP INTERFACE
@@ -239,6 +302,22 @@ export default function HeritageMap() {
           Explore our local heritage
         </p>
       </div>
+
+      {/* DETAILED AREA INFORMATION */}
+
+{/* DETAILED AREA INFORMATION BUTTON */}
+
+{activeArea && (
+  <div className="absolute top-24 left-4 z-10">
+    <button
+      type="button"
+      onClick={openAreaInformation}
+      className="rounded-lg bg-[#355E4C] px-4 py-3 text-sm font-medium text-white shadow-lg"
+    >
+      ⓘ {activeArea.name}
+    </button>
+  </div>
+)}
 
       {/* MAP LAYER SWITCHER */}
 
@@ -286,6 +365,23 @@ export default function HeritageMap() {
 
         </div>
       </div>
+      <HeritageInfoPanel
+  selection={selectedHeritage}
+  onClose={() => setSelectedHeritage(null)}
+  onExplore={(id) => {
+    const instance = map.current;
+
+    if (!instance) return;
+
+    instance.flyTo({
+      zoom: 18,
+      speed: 0.8,
+      essential: true,
+    });
+
+    setSelectedHeritage(null);
+  }}
+/>
     </main>
   );
 }

@@ -457,3 +457,78 @@ export async function loadHeritageMapItems():
 
   return data.items;
 }
+
+// --------------------------------------------
+// GEOGRAPHICAL AREA DETECTION
+// --------------------------------------------
+
+// Determine whether a point is inside a ring.
+// Uses the ray-casting algorithm.
+
+function pointInRing(
+  point: Coordinates,
+  ring: number[][]
+): boolean {
+  const [x, y] = point;
+
+  let inside = false;
+
+  for (
+    let i = 0, j = ring.length - 1;
+    i < ring.length;
+    j = i++
+  ) {
+    const xi = ring[i][0];
+    const yi = ring[i][1];
+
+    const xj = ring[j][0];
+    const yj = ring[j][1];
+
+    const intersects =
+      yi > y !== yj > y &&
+      x <
+        ((xj - xi) * (y - yi)) /
+          (yj - yi) +
+          xi;
+
+    if (intersects) {
+      inside = !inside;
+    }
+  }
+
+  return inside;
+}
+
+// Supports Polygon and MultiPolygon geometry,
+// including interior holes.
+
+export function pointInHeritagePolygon(
+  point: Coordinates,
+  geometry: HeritagePolygon["geometry"]
+): boolean {
+
+  const polygons =
+    geometry.type === "Polygon"
+      ? [geometry.coordinates as number[][][]]
+      : geometry.coordinates as number[][][][];
+
+  for (const polygon of polygons) {
+    if (!polygon.length) continue;
+
+    // Point must be inside the exterior ring.
+    if (!pointInRing(point, polygon[0])) {
+      continue;
+    }
+
+    // Point must not be inside a hole.
+    const insideHole = polygon
+      .slice(1)
+      .some((ring) => pointInRing(point, ring));
+
+    if (!insideHole) {
+      return true;
+    }
+  }
+
+  return false;
+}

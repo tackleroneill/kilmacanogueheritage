@@ -1,8 +1,7 @@
 import * as maplibregl from "maplibre-gl";
 
 import type { HeritageMapData } from "@/lib/heritage";
-
-import { createHeritagePopup } from "./HeritagePopups";
+import type { HeritageSelection } from "@/components/heritage/HeritageInfoPanel";
 
 type MarkerRecord = {
   marker: maplibregl.Marker;
@@ -12,11 +11,221 @@ type MarkerRecord = {
 };
 
 export function createHeritageMarkerManager(
-  map: maplibregl.Map
+  map: maplibregl.Map,
+  onSelect: (selection: HeritageSelection) => void
 ) {
   let heritageData: HeritageMapData | null = null;
 
   const markers: MarkerRecord[] = [];
+  const cleanupInteractions: Array<() => void> = [];
+
+  let activePreview: maplibregl.Popup | null = null;
+
+  const HOVER_DELAY = 700;
+  const CLOSE_DELAY = 250;
+
+  // -----------------------------------------
+  // PREVIEW MANAGEMENT
+  // -----------------------------------------
+
+  function closePreview() {
+    activePreview?.remove();
+    activePreview = null;
+  }
+
+  // -----------------------------------------
+  // MARKER INTERACTIONS
+  // -----------------------------------------
+
+  function attachInteractions(
+    marker: maplibregl.Marker,
+    selection: HeritageSelection,
+    isArea: boolean
+  ) {
+    const element = marker.getElement();
+
+    const content = document.createElement("div");
+    content.style.fontFamily = "sans-serif";
+    content.style.minWidth = "180px";
+
+    const title = document.createElement("strong");
+    title.textContent = selection.name;
+
+    const description = document.createElement("p");
+    description.textContent = selection.description || "";
+
+    content.append(title, description);
+
+    const popup = new maplibregl.Popup({
+      offset: 20,
+      closeButton: false,
+      closeOnClick: false,
+    })
+      .setLngLat(marker.getLngLat())
+      .setDOMContent(content);
+
+    // Area previews include Explore Further.
+    if (isArea) {
+      const exploreButton = document.createElement("button");
+
+      exploreButton.type = "button";
+      exploreButton.textContent = "Explore Further";
+
+      Object.assign(exploreButton.style, {
+        backgroundColor: "#355E4C",
+        color: "#FFFFFF",
+        border: "none",
+        borderRadius: "6px",
+        padding: "9px 12px",
+        marginTop: "8px",
+        width: "100%",
+        cursor: "pointer",
+      });
+
+      exploreButton.addEventListener("click", (event) => {
+        event.stopPropagation();
+
+        closePreview();
+
+        map.flyTo({
+          center: marker.getLngLat(),
+          zoom: 18,
+          speed: 0.8,
+          essential: true,
+        });
+
+        onSelect(selection);
+      });
+
+      content.append(exploreButton);
+    }
+
+    let hoverTimer: ReturnType<typeof setTimeout> | null = null;
+    let closeTimer: ReturnType<typeof setTimeout> | null = null;
+
+    function cancelHover() {
+      if (hoverTimer !== null) {
+        clearTimeout(hoverTimer);
+        hoverTimer = null;
+      }
+    }
+
+    function cancelClose() {
+      if (closeTimer !== null) {
+        clearTimeout(closeTimer);
+        closeTimer = null;
+      }
+    }
+
+    function scheduleClose() {
+      cancelClose();
+
+      closeTimer = setTimeout(() => {
+        if (activePreview === popup) {
+          closePreview();
+        }
+
+        closeTimer = null;
+      }, CLOSE_DELAY);
+    }
+
+    // -----------------------------------------
+    // DESKTOP HOVER
+    // -----------------------------------------
+
+    function handleMouseEnter() {
+      if (
+        !window.matchMedia(
+          "(hover: hover) and (pointer: fine)"
+        ).matches
+      ) {
+        return;
+      }
+
+      cancelHover();
+      cancelClose();
+
+      hoverTimer = setTimeout(() => {
+        closePreview();
+
+        popup.addTo(map);
+        activePreview = popup;
+
+        hoverTimer = null;
+      }, HOVER_DELAY);
+    }
+
+    function handleMouseLeave() {
+      cancelHover();
+      scheduleClose();
+    }
+
+    element.addEventListener(
+      "mouseenter",
+      handleMouseEnter
+    );
+
+    element.addEventListener(
+      "mouseleave",
+      handleMouseLeave
+    );
+
+    content.addEventListener("mouseenter", cancelClose);
+    content.addEventListener("mouseleave", scheduleClose);
+
+    // -----------------------------------------
+    // CLICK / TAP
+    // -----------------------------------------
+
+    function handleClick(event: MouseEvent) {
+      event.stopPropagation();
+
+      cancelHover();
+      cancelClose();
+      closePreview();
+
+      // Open the shared information panel.
+      onSelect(selection);
+    }
+
+    element.addEventListener("click", handleClick);
+
+    // Keyboard accessibility.
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        event.stopPropagation();
+
+        cancelHover();
+        cancelClose();
+        closePreview();
+
+        onSelect(selection);
+      }
+    }
+
+    element.addEventListener("keydown", handleKeyDown);
+
+    cleanupInteractions.push(() => {
+      cancelHover();
+      cancelClose();
+
+      element.removeEventListener(
+        "mouseenter",
+        handleMouseEnter
+      );
+
+      element.removeEventListener(
+        "mouseleave",
+        handleMouseLeave
+      );
+
+      element.removeEventListener("click", handleClick);
+      element.removeEventListener("keydown", handleKeyDown);
+
+      popup.remove();
+    });
+  }
 
   // -----------------------------------------
   // COMMUNITY MAP MARKERS
@@ -24,28 +233,66 @@ export function createHeritageMarkerManager(
 
   function createMarkers(data: HeritageMapData) {
     for (const item of data.items) {
-      const marker = new maplibregl.Marker({
-        color:
-          item.kind === "area"
-            ? "#355E4C"
-            : "#B7791F",
-      })
-        .setLngLat(item.coordinates)
-        .setPopup(
-          createHeritagePopup(
-            item.name,
-            item.description
-          )
-        )
-        .addTo(map);
+      const isArea = item.kind === "area";
+
+      let marker: maplibregl.Marker;
+
+      if (isArea) {
+        // Temporary Area destination marker.
+        const element = document.createElement("button");
+
+        element.type = "button";
+        element.textContent = "A";
+
+        element.setAttribute(
+          "aria-label",
+          `Explore ${item.name}`
+        );
+
+        Object.assign(element.style, {
+          width: "42px",
+          height: "42px",
+          borderRadius: "12px",
+          backgroundColor: "#355E4C",
+          color: "#FFFFFF",
+          border: "3px solid white",
+          boxShadow: "0 3px 10px rgba(0,0,0,0.3)",
+          fontSize: "18px",
+          fontWeight: "bold",
+          cursor: "pointer",
+        });
+
+        marker = new maplibregl.Marker({
+          element,
+          anchor: "bottom",
+        })
+          .setLngLat(item.coordinates)
+          .addTo(map);
+      } else {
+        // Temporary Asset marker.
+        // Bespoke icons will be introduced later.
+        marker = new maplibregl.Marker({
+          color: "#B7791F",
+        })
+          .setLngLat(item.coordinates)
+          .addTo(map);
+      }
+
+      attachInteractions(
+        marker,
+        {
+          id: item.id,
+          name: item.name,
+          description: item.description,
+          kind: isArea ? "area" : "asset",
+        },
+        isArea
+      );
 
       markers.push({
         marker,
         kind: item.kind,
-        areaId:
-          item.kind === "area"
-            ? item.id
-            : undefined,
+        areaId: isArea ? item.id : undefined,
         pinMaxZoom: item.pinMaxZoom,
       });
     }
@@ -64,15 +311,20 @@ export function createHeritageMarkerManager(
         scale: 0.75,
       })
         .setLngLat(asset.coordinates)
-        .setPopup(
-          createHeritagePopup(
-            asset.name,
-            asset.description
-          )
-        )
         .addTo(map);
 
       marker.getElement().style.display = "none";
+
+      attachInteractions(
+        marker,
+        {
+          id: asset.id,
+          name: asset.name,
+          description: asset.description,
+          kind: "asset",
+        },
+        false
+      );
 
       markers.push({
         marker,
@@ -108,12 +360,11 @@ export function createHeritageMarkerManager(
         continue;
       }
 
-      // Area markers transition to polygons.
+      // Area markers disappear in detailed view.
       const polygon = heritageData.polygons.find(
         (p) => p.id === item.areaId
       );
 
-      // Keep the pin if no polygon exists.
       if (!polygon) {
         element.style.display = "";
         continue;
@@ -134,7 +385,6 @@ export function createHeritageMarkerManager(
   // -----------------------------------------
 
   function setData(data: HeritageMapData) {
-    // Remove existing markers before rebuilding.
     clearMarkers();
 
     heritageData = data;
@@ -150,6 +400,14 @@ export function createHeritageMarkerManager(
   // -----------------------------------------
 
   function clearMarkers() {
+    closePreview();
+
+    for (const cleanup of cleanupInteractions) {
+      cleanup();
+    }
+
+    cleanupInteractions.length = 0;
+
     for (const item of markers) {
       item.marker.remove();
     }
