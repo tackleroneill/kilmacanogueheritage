@@ -216,8 +216,18 @@ updateActiveArea();
           // Community and detailed markers.
           markerManager.setData(data);
 
-          // Orthomosaic overlay.
-          addOldGraveyardOrtho(instance);
+          // Orthomosaic follows the Old Graveyard's
+          // catalogue-defined transition zoom.
+          const oldGraveyard = data.polygons.find(
+            (polygon) => polygon.id === "AREA-001"
+          );
+
+          if (oldGraveyard) {
+            addOldGraveyardOrtho(
+              instance,
+              oldGraveyard.minPolygonZoom
+            );
+          }
 
           // Area boundaries.
           if (heritageData) {
@@ -293,7 +303,16 @@ instance.on("moveend", updateActiveArea);
     instance.on("style.load", () => {
       if (!heritageData) return;
 
-      addOldGraveyardOrtho(instance);
+      const oldGraveyard = heritageData.polygons.find(
+        (polygon) => polygon.id === "AREA-001"
+      );
+
+      if (oldGraveyard) {
+        addOldGraveyardOrtho(
+          instance,
+          oldGraveyard.minPolygonZoom
+        );
+      }
       if (heritageData) {
         addHeritagePolygons(instance, heritageData.polygons);
         }

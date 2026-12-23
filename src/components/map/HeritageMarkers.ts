@@ -7,7 +7,6 @@ type MarkerRecord = {
   marker: maplibregl.Marker;
   kind: "area" | "asset" | "detailed-asset";
   areaId?: string;
-  pinMaxZoom?: number;
 };
 
 export function createHeritageMarkerManager(
@@ -296,7 +295,6 @@ export function createHeritageMarkerManager(
         marker,
         kind: item.kind,
         areaId: isArea ? item.id : undefined,
-        pinMaxZoom: item.pinMaxZoom,
       });
     }
   }
@@ -346,38 +344,55 @@ export function createHeritageMarkerManager(
 
     const zoom = map.getZoom();
 
+    // Build a lookup of Area transition zoom levels.
+    const areaZooms = new Map(
+      heritageData.polygons.map((polygon) => [
+        polygon.id,
+        polygon.minPolygonZoom,
+      ])
+    );
+
     for (const item of markers) {
       const element = item.marker.getElement();
 
-      // Detailed assets appear when the Area enters detailed view.
+      // -----------------------------------------
+      // DETAILED ASSETS
+      // -----------------------------------------
       if (item.kind === "detailed-asset") {
+        const transitionZoom = item.areaId
+          ? areaZooms.get(item.areaId)
+          : undefined;
+
         element.style.display =
-          zoom >= 17 ? "" : "none";
+          transitionZoom !== undefined &&
+          zoom >= transitionZoom
+            ? ""
+            : "none";
 
         continue;
       }
 
-
-      // Standalone assets remain visible.
+      // -----------------------------------------
+      // STANDALONE ASSETS
+      // -----------------------------------------
       if (item.kind === "asset") {
         element.style.display = "";
         continue;
       }
 
-      // Area markers disappear in detailed view.
-      const polygon = heritageData.polygons.find(
-        (p) => p.id === item.areaId
-      );
+      // -----------------------------------------
+      // AREA DESTINATION PINS
+      // -----------------------------------------
+      const transitionZoom = item.areaId
+        ? areaZooms.get(item.areaId)
+        : undefined;
 
-      if (!polygon) {
+      // If no Area polygon exists, keep its pin
+      // visible on the community map.
+      if (transitionZoom === undefined) {
         element.style.display = "";
         continue;
       }
-
-      const transitionZoom = Math.max(
-        polygon.minPolygonZoom,
-        item.pinMaxZoom ?? polygon.minPolygonZoom
-      );
 
       element.style.display =
         zoom >= transitionZoom ? "none" : "";

@@ -14,7 +14,6 @@ export interface HeritageArea {
   Status: string;
 
   MinPolygonZoom: string;
-  PinMaxZoom: string;
 
   DetailedMapType?: string;
   DetailedMapStatus?: string;
@@ -93,7 +92,6 @@ export interface HeritageMapItem {
   typeId?: string;
 
   minPolygonZoom?: number;
-  pinMaxZoom?: number;
 }
 
 export interface HeritageMapPolygon {
@@ -334,11 +332,6 @@ export async function loadHeritageMapData():
 
         minPolygonZoom: parseZoom(
           area.MinPolygonZoom,
-          16
-        ),
-
-        pinMaxZoom: parseZoom(
-          area.PinMaxZoom,
           16
         ),
       });

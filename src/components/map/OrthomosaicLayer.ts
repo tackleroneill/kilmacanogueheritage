@@ -1,7 +1,8 @@
 import * as maplibregl from "maplibre-gl";
 
 export function addOldGraveyardOrtho(
-  map: maplibregl.Map
+  map: maplibregl.Map,
+  minVisibleZoom: number = 17
 ) {
   if (!map.getStyle()) return;
 
@@ -37,7 +38,7 @@ export function addOldGraveyardOrtho(
     type: "raster",
     source: sourceId,
 
-    minzoom: 17,
+    minzoom: minVisibleZoom,
 
     paint: {
       "raster-opacity": 1,
