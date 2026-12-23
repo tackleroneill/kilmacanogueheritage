@@ -21,15 +21,13 @@ import HeritageInfoPanel, {
   type HeritageSelection,
 } from "@/components/heritage/HeritageInfoPanel";
 
+import MapNavigation from "./MapNavigation";
+import MapSearch from "./MapSearch";
 
-type MapView = "satellite" | "street";
 
 // -----------------------------------------
 // MAP STYLES
 // -----------------------------------------
-
-const STREET_STYLE =
-  "https://tiles.openfreemap.org/styles/liberty";
 
 const SATELLITE_STYLE: maplibregl.StyleSpecification = {
   version: 8,
@@ -57,6 +55,7 @@ const SATELLITE_STYLE: maplibregl.StyleSpecification = {
   ],
 };
 
+
 // -----------------------------------------
 // HERITAGE MAP COMPONENT
 // -----------------------------------------
@@ -65,14 +64,17 @@ export default function HeritageMap() {
   const mapContainer = useRef<HTMLDivElement>(null);
   const map = useRef<maplibregl.Map | null>(null);
 
-  const [mapView, setMapView] =
-    useState<MapView>("satellite");
+  // Home view calculated from Heritage Area boundaries.
+  const homeBounds = useRef<maplibregl.LngLatBounds | null>(null);
 
     const [activeArea, setActiveArea] =
   useState<HeritageSelection | null>(null);
 
 const [selectedHeritage, setSelectedHeritage] =
   useState<HeritageSelection | null>(null);
+
+  const heritageDataRef = useRef<HeritageMapData | null>(null);
+
 
   useEffect(() => {
     if (!mapContainer.current || map.current) return;
@@ -96,11 +98,15 @@ const [selectedHeritage, setSelectedHeritage] =
 
     // Initialise marker manager.
     const markerManager = createHeritageMarkerManager(
-        instance,
-        (selection) => {
-            setSelectedHeritage(selection);
-        }
-        );
+      instance,
+      (selection) => {
+        setSelectedHeritage(selection);
+      },
+      () => {
+        setSelectedHeritage(null);
+      }
+    );
+
 
     // -----------------------------------------
     // MAP CONTROLS
@@ -139,6 +145,46 @@ const [selectedHeritage, setSelectedHeritage] =
     let heritageData: HeritageMapData | null = null;
 
     // -----------------------------------------
+    // CALCULATE HERITAGE HOME BOUNDS
+    // -----------------------------------------
+
+    function calculateHomeBounds(data: HeritageMapData) {
+      const bounds = new maplibregl.LngLatBounds();
+
+      let hasCoordinates = false;
+
+      for (const polygon of data.polygons) {
+        const geometry = polygon.geometry;
+
+        // Normalise Polygon and MultiPolygon
+        // into a consistent collection of rings.
+        const rings: number[][][] =
+          geometry.type === "Polygon"
+            ? (geometry.coordinates as number[][][])
+            : (geometry.coordinates as number[][][][]).flat();
+
+        for (const ring of rings) {
+          for (const coordinate of ring) {
+            const [longitude, latitude] = coordinate;
+
+            if (
+              !Number.isFinite(longitude) ||
+              !Number.isFinite(latitude)
+            ) {
+              continue;
+            }
+
+            bounds.extend([longitude, latitude]);
+            hasCoordinates = true;
+          }
+        }
+      }
+
+      homeBounds.current = hasCoordinates ? bounds : null;
+    }
+
+
+    // -----------------------------------------
     // LOAD HERITAGE DATA
     // -----------------------------------------
 
@@ -148,8 +194,24 @@ const [selectedHeritage, setSelectedHeritage] =
           if (map.current !== instance) return;
 
           heritageData = data;
+          heritageDataRef.current = data;
 
-          updateActiveArea();
+          // Calculate the combined extent of eligible Heritage Areas.
+          calculateHomeBounds(data);
+
+          // Automatically frame the available Heritage Areas.
+          if (homeBounds.current) {
+            const isMobile = window.innerWidth < 768;
+
+            instance.fitBounds(homeBounds.current, {
+              padding: isMobile ? 60 : 100,
+              maxZoom: 16.5,
+              duration: 1200,
+              essential: true,
+            });
+          }
+
+updateActiveArea();
 
           // Community and detailed markers.
           markerManager.setData(data);
@@ -255,19 +317,39 @@ instance.on("moveend", updateActiveArea);
   }, []);
 
   // -----------------------------------------
-  // SATELLITE / STREET SWITCHER
+  // RESET MAP TO HERITAGE HOME VIEW
   // -----------------------------------------
 
-  function changeMapView(view: MapView) {
-    if (!map.current || view === mapView) return;
+  function resetMap() {
+    const instance = map.current;
 
-    map.current.setStyle(
-      view === "satellite"
-        ? SATELLITE_STYLE
-        : STREET_STYLE
-    );
+    if (!instance) return;
 
-    setMapView(view);
+    // Close any open information panels.
+    setSelectedHeritage(null);
+    setActiveArea(null);
+
+    // Return to the calculated Heritage Area extent.
+    if (homeBounds.current) {
+      const isMobile = window.innerWidth < 768;
+
+      instance.fitBounds(homeBounds.current, {
+        padding: isMobile ? 60 : 100,
+        maxZoom: 16.5,
+        duration: 1200,
+        essential: true,
+      });
+
+      return;
+    }
+
+    // Fallback if Heritage Area data is unavailable.
+    instance.flyTo({
+      center: [-6.133, 53.169],
+      zoom: 14,
+      speed: 0.8,
+      essential: true,
+    });
   }
 
   function openAreaInformation() {
@@ -291,97 +373,41 @@ instance.on("moveend", updateActiveArea);
         aria-label="Interactive map of Kilmacanogue"
       />
 
-      {/* KH BRANDING */}
+      {/* MAP NAVIGATION */}
 
-      <div className="absolute top-4 left-4 z-10 rounded-lg bg-[#355E4C] px-5 py-3 text-white shadow-lg">
-        <h1 className="font-serif text-lg font-semibold">
-          Kilmacanogue Heritage
-        </h1>
+      <MapNavigation onResetMap={resetMap} />
 
-        <p className="text-xs opacity-80">
-          Explore our local heritage
-        </p>
-      </div>
+      {/* MAP SEARCH */}
 
-      {/* DETAILED AREA INFORMATION */}
+      <MapSearch />
 
-{/* DETAILED AREA INFORMATION BUTTON */}
-
-{activeArea && (
-  <div className="absolute top-24 left-4 z-10">
-    <button
-      type="button"
-      onClick={openAreaInformation}
-      className="rounded-lg bg-[#355E4C] px-4 py-3 text-sm font-medium text-white shadow-lg"
-    >
-      ⓘ {activeArea.name}
-    </button>
-  </div>
-)}
-
-      {/* MAP LAYER SWITCHER */}
-
-      <div className="absolute bottom-8 left-4 z-10 rounded-lg bg-white p-1 shadow-lg">
-
-        <div
-          className="flex gap-1"
-          role="group"
-          aria-label="Map display"
-        >
-
-          <button
-            type="button"
-            onClick={() =>
-              changeMapView("satellite")
-            }
-            aria-pressed={
-              mapView === "satellite"
-            }
-            className={`rounded-md px-4 py-2 text-sm font-medium transition-colors ${
-              mapView === "satellite"
-                ? "bg-[#355E4C] text-white"
-                : "bg-white text-gray-700 hover:bg-gray-100"
-            }`}
-          >
-            Satellite
-          </button>
-
-          <button
-            type="button"
-            onClick={() =>
-              changeMapView("street")
-            }
-            aria-pressed={
-              mapView === "street"
-            }
-            className={`rounded-md px-4 py-2 text-sm font-medium transition-colors ${
-              mapView === "street"
-                ? "bg-[#355E4C] text-white"
-                : "bg-white text-gray-700 hover:bg-gray-100"
-            }`}
-          >
-            Street
-          </button>
-
-        </div>
-      </div>
       <HeritageInfoPanel
-  selection={selectedHeritage}
-  onClose={() => setSelectedHeritage(null)}
-  onExplore={(id) => {
-    const instance = map.current;
+        selection={selectedHeritage}
+        onClose={() => setSelectedHeritage(null)}
+        onExplore={(id) => {
+        const instance = map.current;
+        const data = heritageDataRef.current;
 
-    if (!instance) return;
+        if (!instance || !data) return;
 
-    instance.flyTo({
-      zoom: 18,
-      speed: 0.8,
-      essential: true,
-    });
+        const area = data.items.find(
+          (item) =>
+            item.kind === "area" &&
+            item.id === id
+        );
 
-    setSelectedHeritage(null);
-  }}
-/>
-    </main>
-  );
+        if (!area) return;
+
+        setSelectedHeritage(null);
+
+        instance.flyTo({
+          center: area.coordinates,
+          zoom: 18,
+          speed: 0.8,
+          essential: true,
+        });
+      }}
+      />
+          </main>
+        );
 }

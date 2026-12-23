@@ -23,3 +23,10 @@ h3,
 h4 {
   font-family: var(--font-heading);
 }
+
+/* Hide MapLibre navigation controls on mobile */
+@media (max-width: 767px) {
+  .maplibregl-ctrl-top-right .maplibregl-ctrl-group {
+    display: none !important;
+  }
+}

@@ -139,6 +139,28 @@ export interface HeritageMapData {
 // HELPERS
 // --------------------------------------------
 
+// --------------------------------------------
+// CATALOGUE PUBLICATION STATUS
+// --------------------------------------------
+
+function isVisibleStatus(
+  status: string | undefined
+): boolean {
+  if (!status) return false;
+
+  const normalizedStatus = status.trim().toLowerCase();
+
+  if (process.env.NODE_ENV === "development") {
+    return [
+      "draft",
+      "testing",
+      "published",
+    ].includes(normalizedStatus);
+  }
+
+  return normalizedStatus === "published";
+}
+
 function parseZoom(
   value: string | undefined,
   fallback: number
@@ -250,11 +272,28 @@ export async function loadHeritageMapData():
   // ------------------------------------------
 
   const areaLookup = new Map(
-    areas.map((area) => [area.AreaID, area])
+    areas
+      .filter((area) => isVisibleStatus(area.Status))
+      .map((area) => [area.AreaID, area])
   );
 
   const assetLookup = new Map(
-    assets.map((asset) => [asset.AssetID, asset])
+    assets
+      .filter((asset) => {
+        // Asset must have an eligible publication status.
+        if (!isVisibleStatus(asset.Status)) {
+          return false;
+        }
+
+        // Standalone assets have no parent Area.
+        if (!asset.AreaID) {
+          return true;
+        }
+
+        // Assets inside Areas require a visible parent Area.
+        return areaLookup.has(asset.AreaID);
+      })
+      .map((asset) => [asset.AssetID, asset])
   );
 
   // ------------------------------------------

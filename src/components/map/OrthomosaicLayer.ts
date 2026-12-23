@@ -19,8 +19,17 @@ export function addOldGraveyardOrtho(
     ],
 
     tileSize: 256,
-    minzoom: 16,
+    minzoom: 17,
     maxzoom: 20,
+
+    // Old Graveyard orthomosaic geographical extent.
+    // Coordinates are EPSG:4326.
+    bounds: [
+      -6.137228,
+      53.167953,
+      -6.135658,
+      53.168700,
+    ],
   });
 
   map.addLayer({
@@ -28,7 +37,7 @@ export function addOldGraveyardOrtho(
     type: "raster",
     source: sourceId,
 
-    minzoom: 16,
+    minzoom: 17,
 
     paint: {
       "raster-opacity": 1,

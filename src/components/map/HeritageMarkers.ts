@@ -12,7 +12,8 @@ type MarkerRecord = {
 
 export function createHeritageMarkerManager(
   map: maplibregl.Map,
-  onSelect: (selection: HeritageSelection) => void
+  onSelect: (selection: HeritageSelection) => void,
+  onExplore: () => void
 ) {
   let heritageData: HeritageMapData | null = null;
 
@@ -87,14 +88,16 @@ export function createHeritageMarkerManager(
 
         closePreview();
 
+        // Close any open information panel.
+        onExplore();
+
+        // Zoom into the selected Area.
         map.flyTo({
           center: marker.getLngLat(),
           zoom: 18,
           speed: 0.8,
           essential: true,
         });
-
-        onSelect(selection);
       });
 
       content.append(exploreButton);
@@ -346,13 +349,14 @@ export function createHeritageMarkerManager(
     for (const item of markers) {
       const element = item.marker.getElement();
 
-      // Detailed assets appear at zoom 17+.
+      // Detailed assets appear when the Area enters detailed view.
       if (item.kind === "detailed-asset") {
         element.style.display =
           zoom >= 17 ? "" : "none";
 
         continue;
       }
+
 
       // Standalone assets remain visible.
       if (item.kind === "asset") {

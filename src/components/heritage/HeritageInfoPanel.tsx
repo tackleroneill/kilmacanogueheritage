@@ -58,27 +58,27 @@ export default function HeritageInfoPanel({
         aria-modal={false}
         aria-label={`${selection.name} information`}
         className="
-          absolute z-30
+        absolute z-30
 
-          bottom-0 left-0 right-0
-          max-h-[75dvh]
-          overflow-y-auto
-          rounded-t-2xl
-          bg-white text-gray-900
-          shadow-2xl
+        bottom-16 left-0 right-0
+        max-h-[65dvh]
+        overflow-y-auto
+        rounded-t-2xl
+        bg-white text-gray-900
+        shadow-2xl
 
-          md:bottom-4
-          md:top-20
-          md:right-auto
-          md:left-4
-          md:w-96
-          md:max-h-none
-          md:rounded-xl
+        md:bottom-4
+        md:top-20
+        md:right-auto
+        md:left-20
+        md:w-[380px]
+        md:max-h-none
+        md:rounded-xl
 
-          animate-in
-          slide-in-from-bottom
-          md:slide-in-from-left
-        "
+        animate-in
+        slide-in-from-bottom
+        md:slide-in-from-left
+      "
       >
         <div className="p-5">
 
