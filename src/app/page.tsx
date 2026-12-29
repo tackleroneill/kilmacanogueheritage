@@ -26,10 +26,10 @@ export default function Home() {
       {/* FULL-SCREEN HERO */}
       <section className="relative flex-1 min-h-[calc(100svh-90px)] flex items-center">
 
-        {/* Background photograph */}
+        {/* Background satellite map */}
         <Image
-          src="/images/hero.jpg"
-          alt="Historic photograph of Kilmacanogue village, County Wicklow"
+          src="/images/kh-landing-map.png"
+          alt="Satellite map of Kilmacanogue and the surrounding landscape, County Wicklow"
           fill
           priority
           sizes="100vw"
