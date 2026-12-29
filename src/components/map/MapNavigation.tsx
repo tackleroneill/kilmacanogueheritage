@@ -15,7 +15,8 @@ export default function MapNavigation({
       {/* DESKTOP NAVIGATION */}
       <nav
         aria-label="Map navigation"
-        className="hidden md:flex fixed left-0 top-0 bottom-0 z-30 w-16 flex-col items-center bg-[#355E4C] px-1 py-5 shadow-xl"      >
+        className="hidden md:flex fixed left-0 top-0 bottom-0 z-30 w-16 flex-col items-center bg-[#355E4C] border-r-2 border-[#A17340] px-1 py-5 shadow-xl"
+      >
         {/* KH PIN */}
         <button
           type="button"
@@ -67,19 +68,21 @@ export default function MapNavigation({
       </nav>
 
       {/* MOBILE NAVIGATION */}
-        <nav
+      <nav
         aria-label="Mobile map navigation"
         className="
-            md:hidden
-            fixed bottom-0 left-0 right-0
-            z-30
-            h-16
-            flex items-center justify-around
-            bg-[#355E4C]
-            px-3
-            shadow-xl
+          md:hidden
+          fixed bottom-0 left-0 right-0
+          z-30
+          h-16
+          flex items-center justify-around
+          bg-[#355E4C]
+          border-t-2
+          border-[#A17340]
+          px-3
+          shadow-xl
         "
-        >
+      >
         <button
           type="button"
           onClick={onResetMap}
