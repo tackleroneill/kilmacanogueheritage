@@ -4,12 +4,9 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
+import { getSiteNavigation } from "@/lib/siteConfig";
 
-const navigation = [
-  { label: "Map", href: "/map" },
-  { label: "Explore", href: "/explore" },
-  { label: "About", href: "/about" },
-];
+const navigation = getSiteNavigation();
 
 export default function SiteHeader() {
   const pathname = usePathname();

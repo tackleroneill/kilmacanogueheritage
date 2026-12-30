@@ -3,6 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import SiteLayout from "@/components/site/SiteLayout";
 import MailingList from "@/components/MailingList";
+import { siteConfig } from "@/lib/siteConfig";
 
 export const metadata: Metadata = {
   title: "About | Kilmacanogue Heritage",
@@ -150,38 +151,69 @@ export default function AboutPage() {
 
             <div className="space-y-6 text-lg leading-relaxed">
 
-                <p className="font-semibold text-[#355E4C]">
+            <p className="font-semibold text-[#355E4C]">
                 Place is at the heart of Kilmacanogue Heritage.
+            </p>
+
+            {siteConfig.showMap ? (
+                <>
+                <p>
+                    The interactive heritage map provides a geographical
+                    starting point for exploring the history and character
+                    of the area. It connects physical locations with the
+                    people, events, records and stories associated with them.
                 </p>
 
                 <p>
-                The interactive heritage map provides a geographical
-                starting point for exploring the history and character
-                of the area. It connects physical locations with the
-                people, events, records and stories associated with them.
+                    From historic buildings and burial grounds to archaeological
+                    sites, natural landmarks and places of local significance,
+                    the map offers a way to discover the heritage that surrounds us.
                 </p>
 
                 <p>
-                From historic buildings and burial grounds to archaeological
-                sites, natural landmarks and places of local significance,
-                the map offers a way to discover the heritage that surrounds us.
+                    It encourages exploration not only of individual places,
+                    but also of the relationships between them.
+                </p>
+                </>
+            ) : (
+                <>
+                <p>
+                    An interactive heritage map is being developed to provide
+                    a geographical starting point for exploring the history
+                    and character of the area. It will connect physical locations
+                    with the people, events, records and stories associated with them.
                 </p>
 
                 <p>
-                It encourages exploration not only of individual places,
-                but also of the relationships between them.
+                    From historic buildings and burial grounds to archaeological
+                    sites, natural landmarks and places of local significance,
+                    the map will offer a way to discover the heritage that surrounds us.
                 </p>
+
+                <p>
+                    It will encourage exploration not only of individual places,
+                    but also of the relationships between them.
+                </p>
+                </>
+            )}
 
             </div>
 
-            {/* MAP BUTTON */}
+            {/* MAP ACTION */}
+            {siteConfig.showMap ? (
             <Link
-                href="/map"
+                href="/"
                 className="inline-flex items-center gap-3 mt-8 bg-[#355E4C] text-[#F6F1E8] px-6 py-3 rounded-md font-semibold transition-colors hover:bg-[#6B7F5E]"
             >
                 Explore the Heritage Map
                 <span aria-hidden="true">→</span>
             </Link>
+            ) : (
+            <p className="mt-8 border-l-2 border-[#A17340] pl-4 py-2 font-serif text-lg italic text-[#355E4C] leading-relaxed">
+                The interactive heritage map is currently in development and
+                will become available at the full launch of Kilmacanogue Heritage.
+            </p>
+            )}
 
             </div>
 
@@ -396,7 +428,9 @@ export default function AboutPage() {
                     "Personal memories and local stories",
                     "Family histories",
                     "Information about buildings, sites and landmarks",
-                    "Corrections or additions to existing heritage records",
+                    siteConfig.showMap
+                    ? "Corrections or additions to existing heritage records"
+                    : "Additional information about local heritage",
                 ].map((contribution) => (
                     <li
                     key={contribution}
