@@ -1,5 +1,3 @@
-import Link from "next/link";
-
 export default function SiteFooter() {
   return (
     <footer className="bg-[#2E3944] border-t-2 border-[#A17340] text-[#F6F1E8]">
@@ -39,12 +37,12 @@ export default function SiteFooter() {
               Contact
             </a>
 
-            <Link
-              href="/privacy-policy"
-              className="hover:text-[#D5B58A] transition-colors"
+            <a
+            href="/privacy-policy"
+            className="hover:text-[#D5B58A] transition-colors"
             >
-              Privacy Policy
-            </Link>
+            Privacy Policy
+            </a>
           </nav>
 
         </div>
