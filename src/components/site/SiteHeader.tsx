@@ -1,7 +1,6 @@
 "use client";
 
 import Image from "next/image";
-import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { getSiteNavigation } from "@/lib/siteConfig";
@@ -17,7 +16,7 @@ export default function SiteHeader() {
       <div className="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between">
 
         {/* KH LOGO */}
-        <Link
+        <a
           href="/"
           aria-label="Kilmacanogue Heritage homepage"
         >
@@ -29,7 +28,7 @@ export default function SiteHeader() {
             className="h-14 w-auto"
             priority
           />
-        </Link>
+        </a>
 
         {/* DESKTOP NAVIGATION */}
         <nav
@@ -37,7 +36,7 @@ export default function SiteHeader() {
           className="hidden md:flex items-center gap-8"
         >
           {navigation.map((item) => (
-            <Link
+            <a
               key={item.href}
               href={item.href}
               aria-current={
@@ -50,7 +49,7 @@ export default function SiteHeader() {
               }`}
             >
               {item.label}
-            </Link>
+            </a>
           ))}
         </nav>
 
@@ -92,7 +91,7 @@ export default function SiteHeader() {
         >
           <div className="flex flex-col gap-2">
             {navigation.map((item) => (
-              <Link
+              <a
                 key={item.href}
                 href={item.href}
                 onClick={() => setMenuOpen(false)}
@@ -106,7 +105,7 @@ export default function SiteHeader() {
                 }`}
               >
                 {item.label}
-              </Link>
+              </a>
             ))}
           </div>
         </nav>

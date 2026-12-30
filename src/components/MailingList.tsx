@@ -1,5 +1,3 @@
-import Link from "next/link";
-
 export default function MailingList() {
   return (
     <div className="mx-auto w-full max-w-md">
@@ -16,16 +14,16 @@ export default function MailingList() {
         {/* Privacy notice */}
         <div className="px-6 pb-5">
           <p className="text-center text-xs leading-relaxed text-[#666666]">
-            By subscribing, you agree to receive 
+            By subscribing, you agree to receive
             updates about Kilmacanogue Heritage.
             You can unsubscribe at any time.{" "}
 
-            <Link
+            <a
               href="/privacy-policy"
               className="font-medium text-[#28513A] underline underline-offset-2 hover:text-[#A17340]"
             >
               Privacy Policy
-            </Link>
+            </a>
           </p>
         </div>
 

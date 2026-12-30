@@ -34,12 +34,12 @@ export default function Home() {
               aria-label="Main navigation"
               className="shrink-0"
             >
-              <Link
+              <a
                 href="/about"
                 className="text-base text-[#F6F1E8] transition-colors hover:text-[#D5B58A]"
               >
                 About
-              </Link>
+              </a>
             </nav>
           )}
 

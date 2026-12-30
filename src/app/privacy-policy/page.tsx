@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import Image from "next/image";
 
 export const metadata: Metadata = {
@@ -22,7 +21,7 @@ export default function PrivacyPolicy() {
         <header className="border-b-2 border-[#B08D57] bg-[#28513A]">
             <div className="mx-auto flex max-w-7xl items-center px-6 py-5">
 
-            <Link
+            <a
                 href="/"
                 aria-label="Kilmacanogue Heritage homepage"
                 className="inline-flex items-center"
@@ -35,7 +34,7 @@ export default function PrivacyPolicy() {
                 priority
                 className="h-auto w-auto max-w-[230px]"
                 />
-            </Link>
+            </a>
 
             </div>
         </header>
@@ -44,12 +43,12 @@ export default function PrivacyPolicy() {
         {/* Navigation */}
 
         <nav aria-label="Breadcrumb" className="mb-10">
-          <Link
+          <a
             href="/"
             className="text-sm text-[#28513A] hover:underline"
           >
             ← Back to Kilmacanogue Heritage
-          </Link>
+          </a>
         </nav>
 
         {/* Page heading */}
